@@ -1,0 +1,43 @@
+name: Build Fortune Browser for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Windows x64 release
+        working-directory: codigo
+        run: cargo build --release --locked
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $package = Join-Path $PWD 'FortuneBrowser-win64'
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item 'codigo/target/release/fortune-browser.exe' (Join-Path $package 'FortuneBrowser.exe')
+          Copy-Item 'WebView2Loader.dll' $package
+          Copy-Item 'lists' $package -Recurse
+          Copy-Item 'LEEME.txt' $package
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath 'FortuneBrowser-win64.zip' -Force
+
+      - name: Upload Windows executable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FortuneBrowser-Windows-x64
+          path: FortuneBrowser-win64.zip
+          if-no-files-found: error
+          retention-days: 30
